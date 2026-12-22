@@ -31,7 +31,12 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
           npm init -y >/dev/null && npm install --no-audit --no-fund playwright@1.66.1
-          npx playwright install --with-deps chromium webkit > install.log 2>&1 || { cat install.log; exit 1; }
+          # ダウンロードが止まることがあるので、時間を区切って再試行する
+          for n in 1 2 3; do
+            timeout 240 npx playwright install --with-deps chromium webkit > install.log 2>&1 && exit 0
+            tail -n 20 install.log; echo "準備に失敗（$n 回目）"
+          done
+          exit 1
 
       - name: 画面のテスト（2 台の同期、圏外での学習、外部への通信）
         run: |
@@ -77,4 +82,9 @@ jobs:
           image=$(sed -n 's/^ *image: \(ghcr.io[^ ]*\)$/\1/p' compose.yaml)
           [ "${image##*:}" = "$GITHUB_REF_NAME" ] || { echo "compose.yaml のタグ（${image##*:}）と git のタグ（$GITHUB_REF_NAME）が違う"; exit 1; }
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$image"
+          # GHCR は「unknown blob」で一時的に失敗することがある。送信済みのレイヤーは次の回で省かれる
+          for n in 1 2 3 4 5; do
+            docker push "$image" && exit 0
+            echo "公開に失敗（$n 回目）"; sleep $((n * 20))
+          done
+          exit 1

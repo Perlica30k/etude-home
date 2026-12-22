@@ -2,7 +2,7 @@
 # /mnt/tank/apps/etude-home は自分のプールのパスに置き換える。フォルダは起動時に自動で作られる。
 services:
   etude:
-    image: ghcr.io/perlica30k/etude-home:3.9.7-1
+    image: ghcr.io/perlica30k/etude-home:3.9.7-2
     restart: unless-stopped
     init: true
     # ネットワークを持たせず、tailscale コンテナと共有するソケットのファイルだけでつなぐ
