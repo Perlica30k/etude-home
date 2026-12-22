@@ -1,0 +1,53 @@
+# TrueNAS SCALE: Apps → Discover Apps → ⋮ → Install via YAML に、そのまま貼る。
+# /mnt/tank/apps/etude-home は自分のプールのパスに置き換える。フォルダは起動時に自動で作られる。
+services:
+  etude:
+    image: ghcr.io/perlica30k/etude-home:3.9.7-1
+    restart: unless-stopped
+    init: true
+    # ネットワークを持たせず、tailscale コンテナと共有するソケットのファイルだけでつなぐ
+    network_mode: none
+    environment:
+      TZ: Asia/Tokyo
+      SOCKET: /run/etude/etude.sock
+      TRUST_TAILSCALE: "1"
+    volumes:
+      - /mnt/tank/apps/etude-home/data:/data
+      - run:/run/etude
+    # 起動時にデータの所有者を apps（568:568）に変えてから、そのユーザーに切り替える
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    logging: &logging
+      driver: json-file
+      options: { max-size: 5m, max-file: "3" }
+
+  # 自分の Tailscale に参加した端末だけが https://etude.<自分の名前>.ts.net を開ける（Tailscale Serve）
+  tailscale:
+    image: tailscale/tailscale:v1.106.6
+    restart: unless-stopped
+    environment:
+      TS_HOSTNAME: etude
+      TS_AUTH_ONCE: "true"
+      TS_BOOT_TIMEOUT: 30m # 初回のログインを待つ時間
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - /mnt/tank/apps/etude-home/tailscale:/var/lib/tailscale
+      - run:/run/etude
+    configs:
+      - source: serve
+        target: /config/serve.json
+    logging: *logging
+
+volumes:
+  run:
+
+configs:
+  serve:
+    content: |
+      {
+        "TCP": { "443": { "HTTPS": true } },
+        "Web": { "$${TS_CERT_DOMAIN}:443": { "Handlers": { "/": { "Proxy": "unix:/run/etude/etude.sock" } } } }
+      }

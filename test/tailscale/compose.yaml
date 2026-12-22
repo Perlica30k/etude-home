@@ -1,0 +1,33 @@
+# ../../compose.yaml に重ねて使う。管理サーバーを headscale に替え、HTTPS の証明書が取れないので HTTP で配信する。
+services:
+  headscale:
+    image: headscale/headscale:v0.29.9
+    command: serve
+    tmpfs: [/var/run/headscale]
+    volumes:
+      - ./test/tailscale/headscale.yaml:/etc/headscale/config.yaml:ro
+      - headscale:/var/lib/headscale
+    healthcheck: { test: ["CMD", "headscale", "health"], interval: 2s, retries: 30 }
+  tailscale:
+    environment: &client
+      TS_AUTHKEY: ${TS_TEST_KEY:-}
+      TS_EXTRA_ARGS: --login-server=http://headscale:8080
+  # 利用者の端末の代わり
+  client:
+    image: tailscale/tailscale:v1.106.6
+    environment:
+      <<: *client
+      TS_HOSTNAME: client
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_OUTBOUND_HTTP_PROXY_LISTEN: 127.0.0.1:1055
+
+volumes:
+  headscale:
+
+configs:
+  serve:
+    content: |
+      {
+        "TCP": { "80": { "HTTP": true } },
+        "Web": { "etude.tailnet.test:80": { "Handlers": { "/": { "Proxy": "unix:/run/etude/etude.sock" } } } }
+      }

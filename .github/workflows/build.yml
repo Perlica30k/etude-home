@@ -1,0 +1,80 @@
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ["*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 26.14.0 }
+
+      - name: サーバーのテスト
+        run: node test/server.test.mjs
+
+      - name: イメージのビルド
+        run: |
+          docker build -t "$(sed -n 's/^ *image: \(ghcr.io[^ ]*\)$/\1/p' compose.yaml | tee /dev/stderr)" .
+          docker images
+
+      - name: Playwright の準備
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y >/dev/null && npm install --no-audit --no-fund playwright@1.66.1
+          npx playwright install --with-deps chromium webkit > install.log 2>&1 || { cat install.log; exit 1; }
+
+      - name: 画面のテスト（2 台の同期、圏外での学習、外部への通信）
+        run: |
+          image=$(sed -n 's/^ *image: \(ghcr.io[^ ]*\)$/\1/p' compose.yaml)
+          run=$(mktemp -d)
+          docker run -d --name e2e --network none --init -e TRUST_TAILSCALE=1 -e SOCKET=/run/etude/etude.sock \
+            -e PUID="$(id -u)" -e PGID="$(id -g)" -v "$run:/run/etude" --tmpfs /data "$image"
+          for _ in $(seq 30); do [ -S "$run/etude.sock" ] && break; sleep 1; done
+          PLAYWRIGHT_FROM="$RUNNER_TEMP/pw" SOCKET="$run/etude.sock" node test/e2e.mjs
+      - name: サーバーが受けた要求の集計
+        if: always()
+        run: docker logs e2e 2>&1 | awk '/^20/ { print $2, $3, $4; next } { print }' | sort | uniq -c | sort -rn | head -40; docker stop e2e
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: shots, path: shots, retention-days: 7, if-no-files-found: ignore }
+
+      - name: Tailscale を通したテスト
+        run: test/tailscale/run.sh
+
+      - name: compose.yaml をそのまま起動するテスト（権限、保存先、ログインの案内）
+        run: |
+          sudo mkdir -p /mnt/tank/apps
+          docker compose up -d
+          for _ in $(seq 30); do [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q etude)")" = healthy ] && break; sleep 2; done
+          docker compose ps
+          docker compose logs etude
+          [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q etude)")" = healthy ]
+          # サーバーは apps（568）の権限で動き、データもその所有になる。ホストのポートは使わない
+          docker compose top etude | tee /dev/stderr | grep -E '\b568 .*server.mjs'
+          [ "$(sudo stat -c %u:%g /mnt/tank/apps/etude-home/data/sync.db)" = 568:568 ]
+          [ -z "$(docker port "$(docker compose ps -q etude)")$(docker port "$(docker compose ps -q tailscale)")" ]
+          # ログにログイン用の URL が出る
+          docker compose exec -T tailscale cat /config/serve.json | tee /dev/stderr | grep -qF '"${TS_CERT_DOMAIN}:443"'
+          for _ in $(seq 30); do docker compose logs tailscale 2>&1 | grep -q 'https://login.tailscale.com/a/' && break; sleep 2; done
+          docker compose logs tailscale 2>&1 | grep 'https://login.tailscale.com/a/' | sed -E 's#(/a/).*#\1…#'
+          docker compose exec -T etude node server.mjs new-code | sed -E 's/inv_[0-9a-f]{64}/inv_…/' | grep 'inv_…'
+          docker compose down
+
+      - name: イメージの公開（タグを付けたときだけ）
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+        env: { TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: |
+          image=$(sed -n 's/^ *image: \(ghcr.io[^ ]*\)$/\1/p' compose.yaml)
+          [ "${image##*:}" = "$GITHUB_REF_NAME" ] || { echo "compose.yaml のタグ（${image##*:}）と git のタグ（$GITHUB_REF_NAME）が違う"; exit 1; }
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"
