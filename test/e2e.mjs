@@ -63,6 +63,7 @@ const synced = (d) => until(`${d.name} の同期`, async () => {
   const s = await status(d);
   return s.signedIn && s.unlocked && s.lastSync && !s.busy && !s.error && s;
 });
+/** 裏表のカードの学習の状態。state は 0 が未学習、2 が復習。 */
 const card = async (d) => {
   const { state, due } = (await api(d, "GET", "/api/items/card-basic")).cards[0];
   return { state, due };
@@ -144,16 +145,21 @@ try {
   await phone.shot("4-phone-offline-question");
   await reveal(phone).tap();
   await inCard(phone, "通勤・通学する").waitFor();
+  await wait(1000);
+  // 答えの文字が、カードの枠の中に全部表示されている
+  assert.ok(await phone.page.frameLocator("iframe:visible").first().locator("html").evaluate((h) => h.scrollHeight <= h.clientHeight + 1), "答えが切れている");
   await phone.shot("5-phone-offline-answer");
   await phone.page.getByRole("button", { name: /簡単/ }).first().tap();
-  const answered = await until("圏外での評価の保存", async () => { const c = await card(phone); return c.state !== "new" && c; });
-  assert.equal((await card(pc)).state, "new", "この時点では PC に届いていない");
+  const answered = await until("圏外での評価の保存", async () => { const c = await card(phone); return c.state !== 0 && c; });
+  assert.equal(answered.state, 2);
+  assert.ok(Date.parse(answered.due) > Date.now() + 5 * 86_400_000, "「簡単」なので 5 日より先に出題する");
+  assert.equal((await card(pc)).state, 0, "この時点では PC に届いていない");
   console.log("ok  iPhone 相当: 圏外で開いて解ける", JSON.stringify(answered));
 
   // 5. 通信が戻ると、解いた結果が PC に届く
   phone.net = await serve(9002);
   await until("解いた結果の送信", async () => { await api(phone, "POST", "/api/sync/now", {}); return !(await status(phone)).error; });
-  await until("PC での受信", async () => { await api(pc, "POST", "/api/sync/now", {}); return (await card(pc)).state !== "new"; });
+  await until("PC での受信", async () => { await api(pc, "POST", "/api/sync/now", {}); return (await card(pc)).state !== 0; });
   assert.deepEqual(await card(pc), answered);
   await pc.page.goto(pc.origin + "/app/stats");
   await wait(3000);
