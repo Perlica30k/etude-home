@@ -13,7 +13,7 @@ import { CloudTransport } from "./etude/core/sync/transport.ts";
 
 const run = promisify(execFile);
 const here = (p) => new URL(p, import.meta.url).pathname;
-const dir = mkdtempSync(join(tmpdir(), "etude-home-"));
+const dir = mkdtempSync(join(tmpdir(), "etude-"));
 const appDir = join(dir, "app");
 mkdirSync(join(appDir, "assets"), { recursive: true });
 writeFileSync(join(appDir, "index.html"), "<!doctype html>INDEX");

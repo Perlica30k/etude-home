@@ -238,7 +238,7 @@ function main() {
   const tailscale = process.env.TRUST_TAILSCALE === "1";
   const env = { DB: db, ALLOWED_ORIGINS: "", PLANNER: "off" };
   const server = createApp({ env, tailscale, appDir: process.env.APP_DIR || "/srv/app" });
-  const ready = () => console.log(`etude-home: ${socket || `${host}:${port}`} で待ち受けています（Tailscale の自動サインイン: ${tailscale ? "有効" : "無効"}）`);
+  const ready = () => console.log(`etude: ${socket || `${host}:${port}`} で待ち受けています（Tailscale の自動サインイン: ${tailscale ? "有効" : "無効"}）`);
   if (socket) listenSocket(server, socket, ready);
   else server.listen(port, host, ready);
   for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => {

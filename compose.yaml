@@ -1,8 +1,8 @@
 # TrueNAS SCALE: Apps → Discover Apps → ⋮ → Install via YAML に、そのまま貼る。
-# /mnt/tank/apps/etude-home は自分のプールのパスに置き換える。フォルダは起動時に自動で作られる。
+# /mnt/tank/apps/etude は自分のプールのパスに置き換える。フォルダは起動時に自動で作られる。
 services:
   etude:
-    image: ghcr.io/perlica30k/etude-home:3.9.7-2
+    image: ghcr.io/perlica30k/etude:3.9.7-3
     restart: unless-stopped
     init: true
     # ネットワークを持たせず、tailscale コンテナと共有するソケットのファイルだけでつなぐ
@@ -12,7 +12,7 @@ services:
       SOCKET: /run/etude/etude.sock
       TRUST_TAILSCALE: "1"
     volumes:
-      - /mnt/tank/apps/etude-home/data:/data
+      - /mnt/tank/apps/etude/data:/data
       - run:/run/etude
     # 起動時にデータの所有者を apps（568:568）に変えてから、そのユーザーに切り替える
     read_only: true
@@ -34,7 +34,7 @@ services:
       TS_STATE_DIR: /var/lib/tailscale
       TS_SERVE_CONFIG: /config/serve.json
     volumes:
-      - /mnt/tank/apps/etude-home/tailscale:/var/lib/tailscale
+      - /mnt/tank/apps/etude/tailscale:/var/lib/tailscale
       - run:/run/etude
     configs:
       - source: serve

@@ -20,7 +20,7 @@ RUN VITE_APP_BASE=/app ETUDE_BROWSER_OUT=/out/app npm run build:browser \
 
 # 2. 配信する側。Node の標準機能だけを使い、npm のパッケージは入れない
 FROM node:26.14.0-alpine
-LABEL org.opencontainers.image.source="https://github.com/Perlica30k/etude-home" \
+LABEL org.opencontainers.image.source="https://github.com/Perlica30k/etude" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 COPY LICENSE /srv/LICENSE
 COPY server /srv/server

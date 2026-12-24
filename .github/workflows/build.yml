@@ -66,7 +66,7 @@ jobs:
           [ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q etude)")" = healthy ]
           # サーバーは apps（568）の権限で動き、データもその所有になる。ホストのポートは使わない
           docker compose top etude | tee /dev/stderr | grep -E '\b568 .*server.mjs'
-          [ "$(sudo stat -c %u:%g /mnt/tank/apps/etude-home/data/sync.db)" = 568:568 ]
+          [ "$(sudo stat -c %u:%g /mnt/tank/apps/etude/data/sync.db)" = 568:568 ]
           [ -z "$(docker port "$(docker compose ps -q etude)")$(docker port "$(docker compose ps -q tailscale)")" ]
           # ログにログイン用の URL が出る
           docker compose exec -T tailscale cat /config/serve.json | tee /dev/stderr | grep -qF '"${TS_CERT_DOMAIN}:443"'

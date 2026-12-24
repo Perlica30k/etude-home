@@ -1,4 +1,4 @@
-# etude-home
+# etude
 
 暗記カードの学習ソフト [etude](https://github.com/Zibhelina/etude) を、画面も同期サーバーも自宅のサーバーで動かすための Docker イメージです。スマートフォンと PC のブラウザから使い、カードと学習の記録を端末の間で同期します。
 
@@ -20,7 +20,7 @@
 TrueNAS SCALE 24.10 以降が対象です。Tailscale のアカウントを使います。
 
 1. Tailscale の管理画面の「DNS」で、MagicDNS と「HTTPS Certificates」を有効にします。`etude.<tailnet 名>.ts.net` という名前が証明書の公開ログに載ります。
-2. TrueNAS の「Apps」→「Discover Apps」→「⋮」→「Install via YAML」を開き、[compose.yaml](compose.yaml) の内容を貼り付けます。`/mnt/tank/apps/etude-home` は、自分のプールのパスに置き換えます。
+2. TrueNAS の「Apps」→「Discover Apps」→「⋮」→「Install via YAML」を開き、[compose.yaml](compose.yaml) の内容を貼り付けます。`/mnt/tank/apps/etude` は、自分のプールのパスに置き換えます。
 3. `tailscale` コンテナのログに表示される `https://login.tailscale.com/a/…` を開き、ログインします。
 4. Tailscale の管理画面の「Machines」で、`etude` の「Disable key expiry」を選びます。選ばない場合は、既定では 180 日ごとに手順 3 と同じログインが必要です。
 5. スマートフォンと PC に Tailscale のアプリを入れ、同じアカウントでログインします。
@@ -30,7 +30,7 @@ iPhone では Safari の共有メニューからホーム画面に追加し、�
 
 ## 更新とバックアップ
 
-更新するときは、`compose.yaml` の `etude-home` のタグを新しいものに変えます。
+更新するときは、`compose.yaml` の `etude` のタグを新しいものに変えます。
 
 データは `data` フォルダの SQLite のファイル（`sync.db` と `sync.db-wal`）にあります。ファイルをコピーするときは、先にアプリを停止します。
 
